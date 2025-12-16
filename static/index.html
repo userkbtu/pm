@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Trading Agents Dashboard</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 20px; background: #0b1021; color: #e6ecff; }
+    header { display: flex; align-items: baseline; justify-content: space-between; }
+    h1 { margin: 0; letter-spacing: 0.5px; }
+    button { background: #24b47e; color: #0b1021; border: none; padding: 10px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #2fd28f; }
+    .card { background: #121838; border: 1px solid #1d2550; border-radius: 10px; padding: 16px; margin-top: 14px; box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .row .card { flex: 1 1 280px; }
+    label { display: block; margin-bottom: 6px; font-size: 12px; color: #a0b5ff; }
+    input { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #1d2550; background: #0f1430; color: #e6ecff; }
+    pre { white-space: pre-wrap; word-break: break-word; }
+    .log { font-family: Consolas, monospace; font-size: 13px; line-height: 1.5; max-height: 260px; overflow-y: auto; background: #0f1430; padding: 10px; border-radius: 8px; }
+    small { color: #a0b5ff; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Trading Agents Demo</h1>
+      <small>Market Monitor → Decision Maker → Execution Agent</small>
+    </div>
+    <div>
+      <button onclick="runCycle()">Run Cycle</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label>Ticker</label>
+        <input id="symbol" value="AAPL" />
+      </div>
+      <div>
+        <label>Quantity</label>
+        <input id="quantity" value="10" type="number" />
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="card">
+      <h3>Latest Price</h3>
+      <pre id="priceBox">-</pre>
+    </div>
+    <div class="card">
+      <h3>Decision</h3>
+      <pre id="decisionBox">-</pre>
+    </div>
+    <div class="card">
+      <h3>Execution</h3>
+      <pre id="tradeBox">-</pre>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Activity Logs</h3>
+    <div id="logs" class="log">-</div>
+  </div>
+
+  <script>
+    async function runCycle() {
+      const symbol = document.getElementById('symbol').value || 'AAPL';
+      const quantity = parseInt(document.getElementById('quantity').value, 10);
+      const body = { symbol, quantity };
+      const res = await fetch('/trade/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      renderStatus(data);
+      await refreshLogs();
+    }
+
+    function renderStatus(data) {
+      const { tick, decision, trade } = data;
+      document.getElementById('priceBox').textContent = tick ? JSON.stringify(tick, null, 2) : '-';
+      document.getElementById('decisionBox').textContent = decision ? JSON.stringify(decision, null, 2) : '-';
+      document.getElementById('tradeBox').textContent = trade ? JSON.stringify(trade, null, 2) : 'HOLD';
+    }
+
+    async function refreshLogs() {
+      const res = await fetch('/logs');
+      const { logs } = await res.json();
+      const logBox = document.getElementById('logs');
+      logBox.textContent = logs.slice().reverse().join('\\n');
+    }
+
+    async function loadStatus() {
+      const res = await fetch('/status');
+      const data = await res.json();
+      renderStatus({ tick: data.price, decision: data.decision, trade: data.trade });
+      await refreshLogs();
+    }
+
+    loadStatus();
+  </script>
+</body>
+</html>
